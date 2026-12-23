@@ -13,7 +13,11 @@ module.exports = defineConfig({
     viewport: { width: 1920, height: 1080 },
     trace: 'retain-on-failure',
     // A machine with its own Chromium names it here, and Playwright then downloads none.
-    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined },
+    // Chromium hints fonts as the machine does, which moves text by a pixel or two: here never.
+    launchOptions: {
+      executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined,
+      args: ['--font-render-hinting=none'],
+    },
   },
   projects: [{ name: 'chromium' }],
 });
