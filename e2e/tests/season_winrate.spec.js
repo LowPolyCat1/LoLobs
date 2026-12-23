@@ -18,10 +18,10 @@ test('renders the solo queue record and win rate', async ({ page, backend }) => 
   await expect(page.locator('#stats-card')).toHaveClass(/\bvisible\b/);
 });
 
-test('renders 0.0% when no solo queue games are played', async ({ page, backend }) => {
+test('shows no win rate when no solo queue games are played', async ({ page, backend }) => {
   await backend.send(withSeasonRecord(loadFixture('ranked'), 0, 0));
 
   await expect(page.locator('#wins')).toHaveText('0');
   await expect(page.locator('#losses')).toHaveText('0');
-  await expect(page.locator('#wr-value')).toHaveText('0.0%');
+  await expect(page.locator('#wr-value')).toHaveText('--%');
 });

@@ -18,6 +18,8 @@ LoLobs works only on Windows. The `irelia` crate does not build for Linux.
 * **Recent games:** The overlay shows the champions of your last games, the result of each game and your current streak.
 * **Client phase:** The overlay shows the phase of the League Client and the queue, for example `In Queue · Ranked Solo/Duo`.
 
+When a page loses the connection to the overlay server, its card becomes dim until new data arrives.
+
 ---
 
 ## Install
@@ -173,6 +175,8 @@ Before you make a commit, do these checks:
    npx playwright install chromium
    npx playwright test
    ```
+
+   The tests compare each overlay page with a screenshot in `e2e/tests/shots`. When you change the look of a page on purpose, run `npx playwright test --update-snapshots`. Then look at each changed screenshot before you commit it.
 
 ### Checks on Linux
 

@@ -205,7 +205,7 @@ The server uses these labels:
 | `InProgress` | `In Game` |
 | `Reconnect` | `Reconnect` |
 | `WaitingForStats`, `PreEndOfGame`, `EndOfGame` | `Post Game` |
-| Other value | The value of the League Client, for example `TerminatedInError`. |
+| Other value | The value of the League Client as words, for example `Terminated In Error`. |
 
 The server reads `queue` from the `description` field of the queue. When `description` is empty, the server uses the `name` field.
 When the queue ID is `-1` or `0`, or both fields are empty, `queue` is not present.
@@ -238,12 +238,14 @@ The script `web/overlay.js` reads the `type` field of each message and updates t
 
 1. `summoner`: The script shows the Riot ID. When `tagLine` is not present, the script shows no tag.
 2. `ranked`: The script shows the tier, the division and the LP. It loads the tier emblem from CommunityDragon.
-   The script also calculates the win rate of the season and of the session with `wins / (wins + losses)`.
+   When `tier` is not a ranked tier, for example `NONE`, the page shows `Unranked` without an emblem and without LP.
+   The script also calculates the win rate of the season and of the session with `wins / (wins + losses)`. When there are no games, the page shows `--%`.
    `current_rank.html` shows `lpChange.lastGame` next to the LP, green for a gain and red for a loss. When the field is not present, the script hides it.
    `session_winrate.html` shows `lpChange.sessionTotal`, for example `+67 LP`. When `lpChange` is not present, the page shows `-- LP`.
 3. `matches`: The script shows one champion icon for each game. The border color of the icon shows the result.
    To show fewer games, add the `matches` parameter to the page URL, for example `past_matches.html?matches=3`.
-   The script also shows the streak, for example `3W streak` in green or `2L streak` in red. When `streak` is `null`, the script hides it.
+   The page shows a maximum of 10 icons in one row. When there are no games, the page shows `No recent games`.
+   The script also shows the streak, for example `3 win streak` in green or `2 loss streak` in red. When `streak` is `null` or `count` is 1, the script hides it.
 4. `phase`: `phase.html` shows the label and the queue, for example `In Queue · Ranked Solo/Duo`. When `queue` is not present, the page shows only the label.
 
 The script ignores messages with an unknown `type`.
@@ -254,6 +256,8 @@ When you open the page as a local file, the script connects to `ws://127.0.0.1:2
 ### Visual States
 
 When the script receives a known message, it adds the `.visible` CSS class to the `.overlay-card` elements. This class starts the entry animation.
+
+When the connection closes, the script adds the `.stale` CSS class to the `body` element. The cards become dim, because the values can be old. The next message removes the class.
 
 The `#phase-card` element of `phase.html` is different. Only `phase` messages change it:
 
