@@ -6,11 +6,11 @@ use crate::message::{
 };
 use crate::session::{SessionOwner, SessionStore};
 use crate::snapshot::Outbox;
-use chrono::NaiveDate;
 use irelia::ws::{
     LcuWebSocket,
     types::{EventData, EventKind},
 };
+use jiff::civil::Date;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -459,12 +459,7 @@ impl SessionTracker {
         true
     }
 
-    fn update(
-        &mut self,
-        current: Standing,
-        queue_id: QueueId,
-        today: NaiveDate,
-    ) -> &SessionProgress {
+    fn update(&mut self, current: Standing, queue_id: QueueId, today: Date) -> &SessionProgress {
         let progress = match self.progress.take() {
             Some(progress) => progress,
             None => SessionProgress::start(self.baseline(current, queue_id, today)),
@@ -475,7 +470,7 @@ impl SessionTracker {
     }
 
     /// Returns `current` when the server does not save the session or the account is not known.
-    fn baseline(&mut self, current: Standing, queue_id: QueueId, today: NaiveDate) -> Standing {
+    fn baseline(&mut self, current: Standing, queue_id: QueueId, today: Date) -> Standing {
         let (Some(store), Some(summoner_id)) = (self.store.as_mut(), self.summoner_id) else {
             return current;
         };
@@ -491,7 +486,7 @@ fn ranked_summary(
     stats: &LcuRankedStats,
     queue: RankedQueue,
     tracker: &mut SessionTracker,
-    today: NaiveDate,
+    today: Date,
 ) -> Option<RankedSummary> {
     let lcu_queue = stats.queue(queue)?;
     let progress = tracker.update(lcu_queue.standing(), queue.queue_id, today);
@@ -664,7 +659,7 @@ fn publish_ranked_stats(
     else {
         return;
     };
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let Some(summary) = ranked_summary(&stats, selection.queue, &mut lock_state(state), today)
     else {
         return;
@@ -891,7 +886,7 @@ mod tests {
 
     const SOLO: Selection = Selection::new(Queue::Solo, MatchLimit::DEFAULT);
     const SOLO_ID: QueueId = QueueId(420);
-    const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 10, 25).expect("date is valid");
+    const TODAY: Date = Date::constant(2026, 10, 25);
 
     fn with_limit(queue: Queue, limit: u64) -> Selection {
         Selection::new(queue, MatchLimit::try_from(limit).expect("limit is valid"))

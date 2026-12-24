@@ -1,6 +1,6 @@
 use crate::config::{SessionMode, next_to_exe};
 use crate::lcu::{QueueId, Standing, SummonerId};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::io;
@@ -22,7 +22,7 @@ pub struct SessionOwner {
 struct Baseline {
     #[serde(flatten)]
     owner: SessionOwner,
-    date: NaiveDate,
+    date: Date,
     #[serde(flatten)]
     standing: Standing,
 }
@@ -150,7 +150,7 @@ fn initial_baseline(mode: SessionMode, path: &Path) -> Option<Baseline> {
 fn reusable_standing(
     saved: Option<&Baseline>,
     owner: SessionOwner,
-    today: NaiveDate,
+    today: Date,
 ) -> Option<Standing> {
     saved
         .filter(|baseline| baseline.owner == owner && baseline.date == today)
@@ -179,12 +179,7 @@ impl SessionStore {
     }
 
     /// Returns the saved standing when it matches `owner` and `today`. Otherwise saves `current` as the new baseline.
-    pub fn baseline(
-        &mut self,
-        owner: SessionOwner,
-        today: NaiveDate,
-        current: Standing,
-    ) -> Standing {
+    pub fn baseline(&mut self, owner: SessionOwner, today: Date, current: Standing) -> Standing {
         if let Some(standing) = reusable_standing(self.saved.as_ref(), owner, today) {
             tracing::info!(target: "session", "Continuing the saved session from {}", self.path.display());
             return standing;
@@ -231,8 +226,8 @@ mod tests {
         dir.join(SESSION_FILE_NAME)
     }
 
-    fn day(value: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 10, value).expect("date is valid")
+    fn day(value: i8) -> Date {
+        Date::constant(2026, 10, value)
     }
 
     fn owner(summoner_id: u64) -> SessionOwner {
@@ -254,7 +249,7 @@ mod tests {
     }
 
     /// Saves a baseline of `standing(10, 5, 40)` for `summoner_id` on `date` in `dir`.
-    fn save_first_session(dir: &Path, summoner_id: u64, date: NaiveDate) {
+    fn save_first_session(dir: &Path, summoner_id: u64, date: Date) {
         let mut store =
             SessionStore::open(SessionMode::Resume, Some(&exe_in(dir))).expect("store opens");
         store.baseline(owner(summoner_id), date, standing(10, 5, 40));
