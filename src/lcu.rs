@@ -270,7 +270,7 @@ enum GameflowPhase {
     WaitingForStats,
     PreEndOfGame,
     EndOfGame,
-    /// A phase that this list does not know. The overlay shows the raw value.
+    /// A phase that this list does not know. The overlay shows its name as words.
     Other(String),
 }
 
@@ -306,10 +306,24 @@ impl GameflowPhase {
             Self::InProgress => "In Game",
             Self::Reconnect => "Reconnect",
             Self::WaitingForStats | Self::PreEndOfGame | Self::EndOfGame => "Post Game",
-            Self::Other(raw) => raw,
+            Self::Other(raw) => return Some(PhaseLabel(spaced_words(raw))),
         };
         Some(PhaseLabel(text.to_string()))
     }
+}
+
+/// Turns the CamelCase name of a client value into words, for example `Terminated In Error`.
+fn spaced_words(name: &str) -> String {
+    let mut words = String::with_capacity(name.len());
+    let mut previous_is_lowercase = false;
+    for letter in name.chars() {
+        if letter.is_uppercase() && previous_is_lowercase {
+            words.push(' ');
+        }
+        words.push(letter);
+        previous_is_lowercase = letter.is_lowercase();
+    }
+    words
 }
 
 #[derive(Deserialize)]
@@ -1103,10 +1117,10 @@ mod tests {
     }
 
     #[test]
-    fn unknown_phase_shows_the_raw_value() {
+    fn unknown_phase_shows_its_name_as_words() {
         assert_eq!(
             phase_from(GAMEFLOW_UNKNOWN_PHASE),
-            phase("TerminatedInError", Some("Ranked Solo/Duo"))
+            phase("Terminated In Error", Some("Ranked Solo/Duo"))
         );
     }
 

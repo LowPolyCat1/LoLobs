@@ -1,6 +1,9 @@
 const fallbackSocketUrl = 'ws://127.0.0.1:2009/ws';
 const resultClasses = { win: 'win-border', loss: 'loss-border', remake: 'remake' };
-const streakLetters = { win: 'W', loss: 'L' };
+const streakKinds = ['win', 'loss'];
+const MIN_STREAK = 2;
+// More games than this wrap to a second row, so that the icons stay readable.
+const MATCHES_PER_ROW = 10;
 let socket;
 
 // A page opened as a local file has no server host, so it uses the default backend address.
@@ -17,10 +20,10 @@ function matchLimit() {
 function renderStreak(streak) {
     const el = document.getElementById('streak');
     if (!el) return;
-    el.classList.remove(...Object.keys(streakLetters));
-    el.hidden = !streak || streak.count < 1;
+    el.classList.remove(...streakKinds);
+    el.hidden = !streak || streak.count < MIN_STREAK;
     if (el.hidden) return;
-    el.innerText = `${streak.count}${streakLetters[streak.kind]} streak`;
+    el.innerText = `${streak.count} ${streak.kind} streak`;
     el.classList.add(streak.kind);
 }
 
@@ -33,8 +36,11 @@ function renderGames(games) {
     const container = document.getElementById('matches-container');
     if (!container) return;
 
+    const shownGames = games.slice(0, matchLimit());
     container.innerHTML = '';
-    games.slice(0, matchLimit()).forEach(game => {
+    container.style.setProperty('--match-columns', Math.min(Math.max(shownGames.length, 1), MATCHES_PER_ROW));
+    document.getElementById('matches-empty').hidden = shownGames.length > 0;
+    shownGames.forEach(game => {
         const img = document.createElement('img');
         // Using CommunityDragon for champion icons
         img.src = `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${game.championId}.png`;
@@ -50,14 +56,32 @@ function renderSummoner(data) {
     if (tagEl) tagEl.innerText = data.tagLine ? `#${data.tagLine}` : '';
 }
 
-function renderRank(data) {
+// The server sends a tier such as NONE for an account without a rank.
+function renderUnranked() {
     const tierEl = document.getElementById('tier');
+    if (!tierEl) return;
+    tierEl.innerText = 'Unranked';
+    setRankDetailsHidden(true);
+}
+
+function setRankDetailsHidden(hidden) {
+    document.getElementById('icon-container').hidden = hidden;
+    document.getElementById('lp-row').hidden = hidden;
+}
+
+function renderRank(data) {
+    if (!TIER_ORDER.includes(data.tier)) {
+        renderUnranked();
+        return;
+    }
+    const tierEl = document.getElementById('tier');
+    if (tierEl) setRankDetailsHidden(false);
     const lpEl = document.getElementById('lp');
     if (tierEl) tierEl.innerText = `${data.tier} ${data.division || ''}`.trim();
     if (lpEl) lpEl.innerText = `${data.leaguePoints} LP`;
 
     const iconImg = document.getElementById('rank-icon');
-    if (iconImg && data.tier) {
+    if (iconImg) {
         const newSrc = `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${data.tier.toLowerCase()}.png`;
         if (iconImg.src !== newSrc) iconImg.src = newSrc;
     }
@@ -89,23 +113,28 @@ function renderSessionLp(lpChange) {
     el.classList.remove('win', 'loss');
 }
 
+// Without a game there is no win rate. A 0% value would look like a real result.
+function renderWinRate(el, record) {
+    const total = record.wins + record.losses;
+    el.classList.toggle('value-neutral', total > 0);
+    el.classList.toggle('value-empty', total === 0);
+    el.innerText = total > 0 ? `${((record.wins / total) * 100).toFixed(1)}%` : '--%';
+}
+
 function renderSeason(data) {
     if (!document.getElementById('wins')) return;
 
-    const total = data.wins + data.losses;
-    const wr = total > 0 ? ((data.wins / total) * 100).toFixed(1) : "0.0";
     document.getElementById('wins').innerText = data.wins;
     document.getElementById('losses').innerText = data.losses;
-    document.getElementById('wr-value').innerText = `${wr}%`;
+    renderWinRate(document.getElementById('wr-value'), data);
 }
 
 function renderSession(session) {
-    const sTotal = session.wins + session.losses;
-    const sWr = sTotal > 0 ? ((session.wins / sTotal) * 100).toFixed(0) : "0";
+    if (!document.getElementById('s-wins')) return;
 
-    if (document.getElementById('s-wins')) document.getElementById('s-wins').innerText = session.wins;
-    if (document.getElementById('s-losses')) document.getElementById('s-losses').innerText = session.losses;
-    if (document.getElementById('s-wr')) document.getElementById('s-wr').innerText = `${sWr}%`;
+    document.getElementById('s-wins').innerText = session.wins;
+    document.getElementById('s-losses').innerText = session.losses;
+    renderWinRate(document.getElementById('s-wr'), session);
 }
 
 const TIER_ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
@@ -172,7 +201,13 @@ function renderPhase(data) {
     queueEl.innerText = data.queue || '';
 }
 
+// The mark stays until the first message after the reconnect, because that message has new values.
+function setStale(stale) {
+    document.body.classList.toggle('stale', stale);
+}
+
 function handleMessage(msg) {
+    setStale(false);
     switch (msg.type) {
         case 'summoner':
             renderSummoner(msg.data);
@@ -212,6 +247,7 @@ function connect() {
     };
 
     socket.onclose = () => {
+        setStale(true);
         setTimeout(connect, 2000);
     };
 

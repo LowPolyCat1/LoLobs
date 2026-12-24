@@ -75,3 +75,18 @@ test('hides the LP change when no game was played', async ({ page, backend }) =>
   await expect(page.locator('#lp')).toHaveText('213 LP');
   await expect(page.locator('#lp-change')).toBeHidden();
 });
+
+test('shows an unranked account without emblem and LP, until it has a rank', async ({ page, backend }) => {
+  await backend.send(loadFixture('ranked_none'));
+
+  await expect(page.locator('#tier')).toHaveText('Unranked');
+  await expect(page.locator('#lp-row')).toBeHidden();
+  await expect(page.locator('#icon-container')).toBeHidden();
+  await expect(page.locator('#rank-icon')).not.toHaveAttribute('src', /emblem/);
+
+  await backend.send(loadFixture('ranked'));
+
+  await expect(page.locator('#tier')).toHaveText('GOLD II');
+  await expect(page.locator('#lp-row')).toBeVisible();
+  await expect(page.locator('#icon-container')).toBeVisible();
+});

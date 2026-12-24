@@ -43,12 +43,12 @@ function withStreak(matches, streak) {
   return { ...matches, data: { ...matches.data, streak } };
 }
 
-test('shows a win streak of one game in green', async ({ page, backend }) => {
-  await backend.send(loadFixture('matches'));
+test('shows a win streak in green', async ({ page, backend }) => {
+  await backend.send(withStreak(loadFixture('matches'), { kind: 'win', count: 2 }));
 
   const streak = page.locator('#streak');
   await expect(streak).toBeVisible();
-  await expect(streak).toHaveText('1W streak');
+  await expect(streak).toHaveText('2 win streak');
   await expect(streak).toHaveClass(/\bwin\b/);
 });
 
@@ -56,17 +56,35 @@ test('shows a loss streak in red', async ({ page, backend }) => {
   await backend.send(withStreak(loadFixture('matches'), { kind: 'loss', count: 3 }));
 
   const streak = page.locator('#streak');
-  await expect(streak).toHaveText('3L streak');
+  await expect(streak).toHaveText('3 loss streak');
   await expect(streak).toHaveClass(/\bloss\b/);
   await expect(streak).not.toHaveClass(/\bwin\b/);
 });
 
 test('hides the streak when there is no streak', async ({ page, backend }) => {
   const matches = loadFixture('matches');
-  await backend.send(matches);
+  await backend.send(withStreak(matches, { kind: 'win', count: 2 }));
   await expect(page.locator('#streak')).toBeVisible();
 
   await backend.send(withStreak(matches, null));
 
   await expect(page.locator('#streak')).toBeHidden();
+});
+
+test('hides a streak of one game', async ({ page, backend }) => {
+  await backend.send(withStreak(loadFixture('matches'), { kind: 'win', count: 1 }));
+
+  await expect(page.locator('#matches-card')).toHaveClass(/\bvisible\b/);
+  await expect(page.locator('#streak')).toBeHidden();
+});
+
+test('says that there are no recent games, until a game arrives', async ({ page, backend }) => {
+  const matches = loadFixture('matches');
+  await backend.send({ ...matches, data: { games: [], streak: null } });
+  await expect(page.locator('#matches-empty')).toBeVisible();
+  await expect(page.locator('#matches-empty')).toHaveText('No recent games');
+
+  await backend.send(matches);
+
+  await expect(page.locator('#matches-empty')).toBeHidden();
 });

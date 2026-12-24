@@ -10,7 +10,7 @@ test('renders the session record and win rate', async ({ page, backend }) => {
 
   await expect(page.locator('#s-wins')).toHaveText('2');
   await expect(page.locator('#s-losses')).toHaveText('1');
-  await expect(page.locator('#s-wr')).toHaveText('67%');
+  await expect(page.locator('#s-wr')).toHaveText('66.7%');
   await expect(page.locator('#session-card')).toHaveClass(/\bvisible\b/);
 });
 
@@ -23,7 +23,7 @@ test('updates the session stats on a second message', async ({ page, backend }) 
 
   await expect(page.locator('#s-wins')).toHaveText('3');
   await expect(page.locator('#s-losses')).toHaveText('3');
-  await expect(page.locator('#s-wr')).toHaveText('50%');
+  await expect(page.locator('#s-wr')).toHaveText('50.0%');
 });
 
 test('shows the LP total of the session', async ({ page, backend }) => {
@@ -52,4 +52,12 @@ test('shows no LP total when the rank is not on the ladder', async ({ page, back
 
   await expect(page.locator('#s-wins')).toHaveText('2');
   await expect(page.locator('#s-lp')).toHaveText('-- LP');
+});
+
+test('shows no win rate before the first game of the session', async ({ page, backend }) => {
+  const stats = loadFixture('ranked');
+  await backend.send({ ...stats, data: { ...stats.data, session: { wins: 0, losses: 0 } } });
+
+  await expect(page.locator('#session-card')).toHaveClass(/\bvisible\b/);
+  await expect(page.locator('#s-wr')).toHaveText('--%');
 });
